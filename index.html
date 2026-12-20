@@ -1544,7 +1544,7 @@
         if (run.timeLeft <= cost + 1) { showToast('剩余时间不足，无法换题'); return; }
         spendTime(cost, '已换一题');
         playTone(392, .08, 'triangle', .05); playTone(523, .1, 'triangle', .05, .07);
-        newLevel(); updateStats();
+        newLevel(); level.assisted = true; updateStats();
       }
 
       /* ===== 过关与结算 ===== */
