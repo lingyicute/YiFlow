@@ -1289,7 +1289,7 @@
       /* ===== 对局状态 ===== */
       // status：idle 等待开始 · running 进行中 · paused 暂停 · over 时间到
       let status = 'idle', run = null, level = null, clearTimer = 0;
-      let dragging = false, penPos = null, partial = null, kbMode = false, winAt = 0;
+      let dragging = false, partial = null, kbMode = false, winAt = 0;
       let activePointer = null, boardRect = null; // 当前落笔的指针 id；一次手势内复用的棋盘矩形（避免每次 pointermove 强制布局）
       let lastFrame = 0, lastDraw = 0, lastSecond = -1, lastLevelSecond = -1, lastFillScale = -1, lastLow = null;
 
@@ -1311,7 +1311,7 @@
           cleared: false, cursor: -1, unit: Math.max(11, Math.min(22, puzzle.spacing * .09)),
           hit: Math.max(34, Math.min(puzzle.spacing * .42, 80))
         };
-        dragging = false; partial = null; penPos = null; winAt = 0;
+        endDrag(); winAt = 0;
         level.cursor = nearestVertex({ x: BOARD / 2, y: BOARD / 2 }, Infinity);
         dirty = true;
       }
@@ -1338,7 +1338,7 @@
         if (status === 'idle') { status = 'running'; syncOverlay(); updateStats(); unlockAudio(); playTone(523, .1, 'sine', .06); playTone(784, .14, 'sine', .06, .08); }
       }
       function setPaused(value) {
-        if (value && status === 'running') { status = 'paused'; dragging = false; }
+        if (value && status === 'running') { status = 'paused'; endDrag(); }
         else if (!value && status === 'paused') status = 'running';
         else return;
         syncOverlay(); updateStats();
@@ -1441,7 +1441,6 @@
         }
       }
       function drag(p) {
-        penPos = p;
         for (let guard = 0; guard < 8 && canPlay(); guard++) if (!stepToward(p)) break;
         updatePartial(p); dirty = true;
       }
@@ -1473,12 +1472,15 @@
       }
       function onPointerMove(event) { if (dragging && event.pointerId === activePointer) drag(toLogical(event)); }
       function onPointerUp(event) {
-        if (dragging && event && event.pointerId !== activePointer) return;
+        if (dragging && event.pointerId === activePointer) endDrag();
+      }
+      function endDrag() {
         dragging = false; activePointer = null; boardRect = null; partial = null; dirty = true;
       }
 
       function keyMove(dx, dy) {
         if (!canPlay()) return;
+        endDrag();
         kbMode = true;
         const { puzzle, used } = level;
         if (level.cur < 0) {
@@ -1509,11 +1511,13 @@
 
       function undo() {
         if (!canPlay()) return;
+        endDrag();
         if (level.stack.length) unmove();
         else if (level.path.length) { level.path = []; level.cur = -1; level.hint = null; level.dead = false; level.stuckNotified = false; updateStats(); dirty = true; }
       }
       function resetLevel() {
         if (!canPlay() || !level.path.length) return;
+        endDrag();
         if (level.stack.length) level.resets++;
         level.used.fill(0); level.path = []; level.stack = []; level.cur = -1; level.hint = null; level.dead = false; level.stuckNotified = false;
         playTone(294, .1, 'triangle', .05); playTone(220, .12, 'triangle', .04, .07);
@@ -1549,7 +1553,7 @@
 
       /* ===== 过关与结算 ===== */
       function win() {
-        level.cleared = true; dragging = false; partial = null; winAt = performance.now();
+        level.cleared = true; endDrag(); winAt = performance.now();
         const flawless = level.undos === 0 && level.resets === 0 && !level.assisted;
         run.combo = flawless ? run.combo + 1 : 0;
         if (flawless) run.flawless++;
@@ -1564,7 +1568,7 @@
         clearTimer = setTimeout(() => { if (status !== 'over' && level?.cleared) { newLevel(); updateStats(); } }, CLEAR_DELAY_MS);
       }
       function finishGame() {
-        status = 'over'; dragging = false; partial = null;
+        status = 'over'; endDrag();
         clearTimeout(clearTimer);
         const key = run.key;
         const isRecord = run.score > 0 && run.score > best.score[key];
@@ -1989,7 +1993,7 @@
           }
         });
         document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
-        window.addEventListener('blur', () => { dragging = false; });
+        window.addEventListener('blur', endDrag);
         window.addEventListener('resize', resizeCanvas);
         if (typeof ResizeObserver === 'function') new ResizeObserver(resizeCanvas).observe(els.canvas);
         motionQuery.addEventListener?.('change', () => { dirty = true; });

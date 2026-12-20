@@ -37,3 +37,18 @@ test('换题后本关不计一气呵成，下一关恢复正常', () => {
     assert.equal(run.combo, 1);
   `);
 });
+
+for (const action of ['undo()', 'resetLevel()', 'setPaused(true)']) {
+  test(`拖动中执行 ${action} 不残留笔迹或继续响应旧指针`, () => {
+    play(`
+      startAt(0);
+      dragging = true; activePointer = 3; partial = { x: 100, y: 200 };
+      boardRect = { left: 0, top: 0, width: BOARD, height: BOARD };
+      ${action};
+      onPointerMove({ pointerId: 3, clientX: 100, clientY: 200 });
+      assert.equal(partial, null);
+      assert.equal(activePointer, null);
+      assert.equal(dragging, false);
+    `);
+  });
+}
