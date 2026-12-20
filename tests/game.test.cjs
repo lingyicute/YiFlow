@@ -69,3 +69,21 @@ test('进入死路时立即标记撤销按钮，困难模式只在无路可走�
     walk(2); assert.equal(attention, true);
   `);
 });
+
+test('快速抬笔时补齐最后一段，取消手势或其他指针抬起时不补画', () => {
+  play(`
+    level.puzzle = buildPuzzle({ cols: 3 }, [[0, 1], [1, 2]]);
+    startAt(0);
+    const target = level.puzzle.verts[2];
+    const up = { type: 'pointerup', pointerId: 7, clientX: target.x, clientY: target.y };
+    for (const type of ['pointercancel', 'lostpointercapture', 'pointerup']) {
+      dragging = true; activePointer = 7;
+      boardRect = { left: 0, top: 0, width: BOARD, height: BOARD };
+      onPointerUp({ ...up, pointerId: 8 });
+      assert.equal(activePointer, 7);
+      onPointerUp({ ...up, type });
+      assert.equal(level.stack.length, type === 'pointerup' ? 2 : 0);
+      assert.equal(activePointer, null);
+    }
+  `);
+});

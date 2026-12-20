@@ -1479,7 +1479,9 @@
       }
       function onPointerMove(event) { if (dragging && event.pointerId === activePointer) drag(toLogical(event)); }
       function onPointerUp(event) {
-        if (dragging && event.pointerId === activePointer) endDrag();
+        if (!dragging || event.pointerId !== activePointer) return;
+        if (event.type === 'pointerup') drag(toLogical(event));
+        endDrag();
       }
       function endDrag() {
         dragging = false; activePointer = null; boardRect = null; partial = null; dirty = true;
