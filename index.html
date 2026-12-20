@@ -1374,9 +1374,8 @@
         const done = level.stack.length === level.puzzle.edges.length;
         const note = [0, 2, 4, 7, 9, 12, 14, 16][(level.stack.length - 1) % 8] + Math.floor((level.stack.length - 1) / 8) * 12;
         if (!done) playTone(330 * Math.pow(2, note / 12), .09, 'sine', .06);
-        updateStats(true); dirty = true;
         if (done) { win(); return; }
-        checkDead();
+        checkDead(); updateStats(); dirty = true;
       }
       function unmove(manual) {
         const e = level.stack.pop();
@@ -1391,8 +1390,7 @@
         const remaining = puzzle.edges.length - level.stack.length;
         if (!remaining || cur < 0) { level.dead = false; return; }
         const hasMove = puzzle.adj[cur].some(({ e }) => !used[e]);
-        const unsolvable = !canFinish(puzzle, used, cur);
-        level.dead = unsolvable && (run.config.warn || !hasMove);
+        level.dead = !hasMove || (run.config.warn && !canFinish(puzzle, used, cur));
         if (level.dead && !level.stuckNotified) {
           level.stuckNotified = true;
           showToast(hasMove ? '这条路走不通了，撤销几步再试试' : '无路可走了，撤销或重置再试试');

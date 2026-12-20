@@ -13,7 +13,8 @@ function play(scenario) {
     const els = {}, CLEAR_DELAY_MS = 0;
     const noop = () => {};
     const playTone = noop, playClear = noop, unlockAudio = noop, celebrate = noop, clearEffects = noop;
-    const updateStats = noop, syncOverlay = noop, syncDifficultyUI = noop, savePrefs = noop;
+    let updateStats = noop;
+    const syncOverlay = noop, syncDifficultyUI = noop, savePrefs = noop;
     const floatAt = noop, showToast = noop, updateTimeUI = noop, prefersReducedMotion = () => true;
     const clearTimeout = noop, setTimeout = fn => { next = fn; };
     ${game}
@@ -52,3 +53,19 @@ for (const action of ['undo()', 'resetLevel()', 'setPaused(true)']) {
     `);
   });
 }
+
+test('进入死路时立即标记撤销按钮，困难模式只在无路可走时提醒', () => {
+  play(`
+    // 0 接一个三角环和一条尾巴；先走尾巴就回不来了。
+    level.puzzle = buildPuzzle({ cols: 3 }, [[0, 3], [3, 4], [4, 0], [0, 1], [1, 2]]);
+    let attention;
+    updateStats = () => { attention = level.dead; };
+    startAt(0);
+    const walk = to => move(level.puzzle.adj[level.cur].find(a => a.to === to).e, to);
+    walk(1); assert.equal(attention, true);
+    undo(); assert.equal(attention, false);
+    run.config = CONFIGS.hard;
+    walk(1); assert.equal(attention, false);
+    walk(2); assert.equal(attention, true);
+  `);
+});
