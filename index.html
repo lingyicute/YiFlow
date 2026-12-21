@@ -1387,8 +1387,9 @@
         level.puzzle.verts.forEach((v, i) => { const d = dist(p, v); if (d <= bestD) { bestD = d; bestV = i; } });
         return bestV;
       }
+      function invalidateBoardRect() { boardRect = null; }
       function toLogical(event) {
-        const rect = boardRect || els.canvas.getBoundingClientRect();
+        const rect = boardRect ||= els.canvas.getBoundingClientRect();
         return { x: (event.clientX - rect.left) / rect.width * BOARD, y: (event.clientY - rect.top) / rect.height * BOARD };
       }
       function canPlay() { return status === 'running' && level && !level.cleared; }
@@ -1474,7 +1475,7 @@
 
       function onPointerDown(event) {
         if (event.button > 0 || !canPlay() || dragging) return; // 已有一根手指在画时忽略其它指针，避免笔尖乱跳
-        boardRect = els.canvas.getBoundingClientRect();
+        invalidateBoardRect();
         if (kbMode) { kbMode = false; dirty = true; }
         unlockAudio();
         const p = toLogical(event);
@@ -1704,6 +1705,7 @@
       /* ===== 绘制 ===== */
       function resizeCanvas() {
         const rect = els.canvas.getBoundingClientRect();
+        if (dragging) boardRect = rect;
         const px = Math.max(1, Math.round(rect.width * Math.min(window.devicePixelRatio || 1, MAX_DPR)));
         if (els.canvas.width !== px) { els.canvas.width = px; els.canvas.height = px; }
         requestDraw();
@@ -2034,6 +2036,7 @@
         });
         document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
         window.addEventListener('blur', endDrag);
+        window.addEventListener('scroll', invalidateBoardRect, { passive: true, capture: true });
         window.addEventListener('resize', resizeCanvas);
         if (typeof ResizeObserver === 'function') new ResizeObserver(resizeCanvas).observe(els.canvas);
         motionQuery.addEventListener?.('change', requestDraw);

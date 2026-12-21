@@ -167,3 +167,26 @@ test('难度存档只接受已有难度名', () => {
     assert.equal(read({ difficulty }), 'easy');
   }
 });
+
+test('拖动中滚动或缩放后使用新棋盘位置，连续移动复用矩形', () => {
+  const resize = html.slice(html.indexOf('function resizeCanvas()'), html.indexOf('function pathPoints()'));
+  play(`
+    ${resize}
+    const window = { devicePixelRatio: 1 }, MAX_DPR = 2;
+    let reads = 0;
+    let rect = { left: 0, top: 0, width: 400, height: 400 };
+    els.canvas = { getBoundingClientRect() { reads++; return rect; } };
+    dragging = true;
+    const point = { clientX: 100, clientY: 200 };
+    assert.deepEqual(toLogical(point), { x: 250, y: 500 });
+    rect = { ...rect, top: 100 };
+    invalidateBoardRect();
+    assert.deepEqual(toLogical(point), { x: 250, y: 250 });
+    toLogical(point);
+    assert.equal(reads, 2);
+    rect = { ...rect, width: 200, height: 200 };
+    resizeCanvas();
+    assert.deepEqual(toLogical(point), { x: 500, y: 500 });
+    assert.equal(reads, 3);
+  `);
+});
