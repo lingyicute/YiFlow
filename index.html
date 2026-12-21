@@ -1569,9 +1569,10 @@
         run.bestCombo = Math.max(run.bestCombo, run.combo);
         const result = scoreLevel(run.config, level.puzzle, level.elapsed, flawless, run.combo);
         run.score += result.points; run.levels++;
+        const before = Math.ceil(run.timeLeft);
         run.timeLeft = Math.min(timeLimit(run.config), run.timeLeft + result.seconds);
         playClear(flawless);
-        celebrate(result.points, result.seconds, flawless);
+        celebrate(result.points, Math.ceil(run.timeLeft) - before, flawless);
         updateStats(true); updateTimeUI(true);
         clearTimeout(clearTimer);
         clearTimer = setTimeout(() => { if (status !== 'over' && level?.cleared) { newLevel(); updateStats(); } }, CLEAR_DELAY_MS);
@@ -1818,7 +1819,7 @@
         const rect = els.canvas.getBoundingClientRect();
         const label = document.createElement('span');
         label.className = 'score-float score-float--big';
-        label.textContent = `+${points} 分 · +${seconds}s${flawless ? ' · 一气呵成' : ''}`;
+        label.textContent = `+${points} 分${seconds ? ` · +${seconds}s` : ''}${flawless ? ' · 一气呵成' : ''}`;
         label.setAttribute('aria-hidden', 'true');
         label.style.left = `${rect.left + rect.width / 2}px`; label.style.top = `${rect.top + rect.height / 2 - 8}px`;
         document.body.appendChild(label); setTimeout(() => label.remove(), 850);

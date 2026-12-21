@@ -12,8 +12,8 @@ function play(scenario) {
     let dirty, difficulty, next;
     const els = {}, CLEAR_DELAY_MS = 0;
     const noop = () => {};
-    const playTone = noop, playClear = noop, unlockAudio = noop, celebrate = noop, clearEffects = noop;
-    let updateStats = noop;
+    const playTone = noop, playClear = noop, unlockAudio = noop, clearEffects = noop;
+    let updateStats = noop, celebrate = noop;
     const syncOverlay = noop, syncDifficultyUI = noop, savePrefs = noop;
     const floatAt = noop, showToast = noop, updateTimeUI = noop, prefersReducedMotion = () => true;
     const clearTimeout = noop, setTimeout = fn => { next = fn; };
@@ -106,5 +106,20 @@ test('空棋盘上的撤销和重置不影响一气呵成', () => {
   play(`
     undo(); resetLevel(); win();
     assert.equal(run.flawless, 1);
+  `);
+});
+
+test('过关浮字只显示倒计时实际增加的整秒数', () => {
+  play(`
+    const cap = timeLimit(run.config);
+    let shown;
+    celebrate = (_, seconds) => { shown = seconds; };
+    for (const left of [cap - 20.5, cap - 3.5, cap - .2, cap]) {
+      run.timeLeft = left;
+      win();
+      assert.equal(run.timeLeft, Math.min(cap, left + run.config.gain + FLAWLESS_SECONDS));
+      assert.equal(shown, Math.ceil(run.timeLeft) - Math.ceil(left));
+      next();
+    }
   `);
 });
