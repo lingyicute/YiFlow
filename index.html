@@ -1522,12 +1522,12 @@
         if (!canPlay()) return;
         endDrag();
         if (level.stack.length) unmove();
-        else if (level.path.length) { level.path = []; level.cur = -1; level.hint = null; level.dead = false; level.stuckNotified = false; updateStats(); dirty = true; }
+        else if (level.path.length) { level.undos++; level.path = []; level.cur = -1; level.hint = null; level.dead = false; level.stuckNotified = false; updateStats(); dirty = true; }
       }
       function resetLevel() {
         if (!canPlay() || !level.path.length) return;
         endDrag();
-        if (level.stack.length) level.resets++;
+        level.resets++;
         level.used.fill(0); level.path = []; level.stack = []; level.cur = -1; level.hint = null; level.dead = false; level.stuckNotified = false;
         playTone(294, .1, 'triangle', .05); playTone(220, .12, 'triangle', .04, .07);
         updateStats(); dirty = true;

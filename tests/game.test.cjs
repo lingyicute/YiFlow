@@ -87,3 +87,24 @@ test('快速抬笔时补齐最后一段，取消手势或其他指针抬起时�
     }
   `);
 });
+
+for (const action of ['undo()', 'resetLevel()']) {
+  test(`只落笔就执行 ${action} 也不算一气呵成`, () => {
+    play(`
+      run.combo = 2;
+      startAt(0);
+      ${action};
+      assert.equal(level.cur, -1);
+      win();
+      assert.equal(run.flawless, 0);
+      assert.equal(run.combo, 0);
+    `);
+  });
+}
+
+test('空棋盘上的撤销和重置不影响一气呵成', () => {
+  play(`
+    undo(); resetLevel(); win();
+    assert.equal(run.flawless, 1);
+  `);
+});
