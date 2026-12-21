@@ -158,3 +158,12 @@ test('静止时合并重绘请求，计时中只保留一个动画循环', () =>
     assert.equal(queue.length, 1);
   `);
 });
+
+test('难度存档只接受已有难度名', () => {
+  const init = html.slice(html.indexOf('let difficulty ='), html.indexOf('function savePrefs()'));
+  const read = new Function('prefs', `${core}\n${init}\nreturn difficulty;`);
+  for (const difficulty of ['medium', 'hard', 'expert']) assert.equal(read({ difficulty }), difficulty);
+  for (const difficulty of ['constructor', '__proto__', ['hard'], {}, null]) {
+    assert.equal(read({ difficulty }), 'easy');
+  }
+});

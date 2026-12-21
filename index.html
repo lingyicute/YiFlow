@@ -1135,7 +1135,7 @@
       let prefs = loadJSON(STORAGE.prefs, {});
       let best = normalizeBest(loadJSON(STORAGE.best, {}));
       let sound = prefs.sound !== false;
-      let difficulty = CONFIGS[prefs.difficulty] ? prefs.difficulty : 'easy';
+      let difficulty = Object.keys(CONFIGS).includes(prefs.difficulty) ? prefs.difficulty : 'easy';
 
       function savePrefs() {
         prefs = { theme: els.root.dataset.theme, accent: els.root.dataset.accent, sound, difficulty };
