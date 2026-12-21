@@ -1088,7 +1088,8 @@
       const ACCENTS = ['violet', 'blue', 'cyan', 'green', 'amber', 'orange', 'pink', 'coral'];
       const KEY_DIRS = {
         ArrowUp: [0, -1], w: [0, -1], W: [0, -1], ArrowDown: [0, 1], s: [0, 1], S: [0, 1],
-        ArrowLeft: [-1, 0], a: [-1, 0], A: [-1, 0], ArrowRight: [1, 0], d: [1, 0], D: [1, 0]
+        ArrowLeft: [-1, 0], a: [-1, 0], A: [-1, 0], ArrowRight: [1, 0], d: [1, 0], D: [1, 0],
+        7: [-1, -1], 9: [1, -1], 1: [-1, 1], 3: [1, 1]
       };
       const CLEAR_DELAY_MS = 1050;
       const MAX_DPR = 2;            // 画布像素比上限：3× 屏上像素数多 2.25 倍，肉眼几乎看不出区别
@@ -1276,7 +1277,7 @@
           <div class="modal-icon">${ICON_INFO}</div>
           <h2 id="modalTitle">玩法说明</h2><p class="modal-lead">一笔把所有线条画完，不抬笔、不重复。</p>
           <div class="rule-list">
-            <div class="rule"><span class="rule-number">1</span><div><strong>落笔与连线</strong><p>按住任意一个圆点后沿线条拖动；到达下一个点会自动吸附。也可以用方向键 / W A S D 移动笔尖，或直接点击相邻的圆点。</p></div></div>
+            <div class="rule"><span class="rule-number">1</span><div><strong>落笔与连线</strong><p>按住任意一个圆点后沿线条拖动；到达下一个点会自动吸附。也可以用方向键 / W A S D 移动笔尖（7 ↖、9 ↗、1 ↙、3 ↘），或直接点击相邻的圆点。</p></div></div>
             <div class="rule"><span class="rule-number">2</span><div><strong>每条线只能走一次</strong><p>画过的线不能再画，但圆点可以反复经过。把笔尖往回拖，或点“撤销”，即可退回一步。</p></div></div>
             <div class="rule"><span class="rule-number">3</span><div><strong>找对起点</strong><p>连着奇数条线的点叫奇点。没有奇点时可以从任意点出发；恰有两个奇点时，必须从其中一个出发、在另一个结束。</p></div></div>
             <div class="rule"><span class="rule-number">4</span><div><strong>限时挑战</strong><p>整局有一个倒计时，每过一关会增加时间。一气呵成（不撤销、不重置、不提示、不换题）有额外加时、加分，连续一气呵成还有连击奖励。</p></div></div>
@@ -1513,13 +1514,17 @@
         endDrag();
         kbMode = true;
         const { puzzle, used } = level;
+        // 斜向键只选对应方向，避免没有斜线时误走横竖线或撤销。
+        const diagonal = dx !== 0 && dy !== 0;
+        if (diagonal) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
+        const threshold = diagonal ? .999 : .5;
         if (level.cur < 0) {
           const from = puzzle.verts[level.cursor];
           let pick = -1, pickScore = Infinity;
           puzzle.verts.forEach((v, i) => {
             if (i === level.cursor) return;
             const vx = v.x - from.x, vy = v.y - from.y, d = Math.hypot(vx, vy), cos = (vx * dx + vy * dy) / d;
-            if (cos >= .5 && d * (1.6 - cos) < pickScore) { pickScore = d * (1.6 - cos); pick = i; }
+            if (cos >= threshold && d * (1.6 - cos) < pickScore) { pickScore = d * (1.6 - cos); pick = i; }
           });
           if (pick >= 0) { level.cursor = pick; dirty = true; playTone(392, .04, 'sine', .03); }
           return;
@@ -1529,7 +1534,7 @@
         for (const { e, to } of puzzle.adj[level.cur]) {
           if (used[e] && e !== back) continue;
           const tv = puzzle.verts[to], vx = tv.x - cv.x, vy = tv.y - cv.y, cos = (vx * dx + vy * dy) / Math.hypot(vx, vy);
-          if (cos >= .5 && cos > pickScore) { pickScore = cos; pick = { e, to }; }
+          if (cos >= threshold && cos > pickScore) { pickScore = cos; pick = { e, to }; }
         }
         if (!pick) { shake(); return; }
         if (pick.e === back) unmove(); else move(pick.e, pick.to);

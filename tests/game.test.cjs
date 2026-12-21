@@ -6,12 +6,14 @@ const html = require('node:fs').readFileSync(require('node:path').join(__dirname
 const core = html.slice(html.indexOf('/* ===== CORE-START'), html.indexOf('/* ===== CORE-END'));
 const game = html.slice(html.indexOf('let status ='), html.indexOf('function finishGame()'));
 
+const keys = html.slice(html.indexOf('const KEY_DIRS'), html.indexOf('const CLEAR_DELAY_MS'));
 const overlay = html.slice(html.indexOf('function syncOverlay()'), html.indexOf('function updateStats('));
 const frames = html.slice(html.indexOf('function requestDraw()'), html.indexOf('/* ===== 特效'));
 
 function play(scenario) {
   new Function('assert', `
     ${core}
+    ${keys}
     let dirty, difficulty, next, framePending = false;
     const queue = [], requestAnimationFrame = fn => queue.push(fn);
     const draw = () => {}, AMBIENT_FRAME_MS = 30;
@@ -188,5 +190,21 @@ test('拖动中滚动或缩放后使用新棋盘位置，连续移动复用矩�
     resizeCanvas();
     assert.deepEqual(toLogical(point), { x: 500, y: 500 });
     assert.equal(reads, 3);
+  `);
+});
+
+test('八向岔路能用键盘逐条选线，斜向键不会误走横竖线', () => {
+  play(`
+    run.config = CONFIGS.expert;
+    const dirs = ['7', 'ArrowUp', '9', 'ArrowLeft', null, 'ArrowRight', '1', 'ArrowDown', '3'];
+    level.puzzle = buildPuzzle({ cols: 3 }, dirs.flatMap((key, v) => key ? [[4, v]] : []));
+    startAt(4);
+    dirs.forEach((key, v) => {
+      if (!key) return;
+      keyMove(...KEY_DIRS[key]);
+      assert.equal(level.cur, v);
+      if (v === 1) { keyMove(...KEY_DIRS['3']); assert.equal(level.cur, 1); }
+      undo();
+    });
   `);
 });
