@@ -6,15 +6,26 @@ const html = require('node:fs').readFileSync(require('node:path').join(__dirname
 const core = html.slice(html.indexOf('/* ===== CORE-START'), html.indexOf('/* ===== CORE-END'));
 const game = html.slice(html.indexOf('let status ='), html.indexOf('function finishGame()'));
 
+const overlay = html.slice(html.indexOf('function syncOverlay()'), html.indexOf('function updateStats('));
+const frames = html.slice(html.indexOf('function requestDraw()'), html.indexOf('/* ===== 特效'));
+
 function play(scenario) {
   new Function('assert', `
     ${core}
-    let dirty, difficulty, next;
-    const els = {}, CLEAR_DELAY_MS = 0;
+    let dirty, difficulty, next, framePending = false;
+    const queue = [], requestAnimationFrame = fn => queue.push(fn);
+    const draw = () => {}, AMBIENT_FRAME_MS = 30;
+    ${frames}
+    let now = 0;
+    const performance = { now: () => now };
+    const els = { overlay: {}, overlayIcon: {}, overlayTitle: {}, overlayHint: {}, overlayButton: {},
+      pause: { classList: { toggle() {} }, setAttribute() {} }, shell: { classList: { toggle() {} } } };
+    const CLEAR_DELAY_MS = 0, ICON_PLAY = '', ICON_PAUSE = '', ICON_TROPHY = '';
+    ${overlay}
     const noop = () => {};
     const playTone = noop, playClear = noop, unlockAudio = noop, clearEffects = noop;
     let updateStats = noop, celebrate = noop;
-    const syncOverlay = noop, syncDifficultyUI = noop, savePrefs = noop;
+    const syncDifficultyUI = noop, savePrefs = noop;
     const floatAt = noop, showToast = noop, updateTimeUI = noop, prefersReducedMotion = () => true;
     const clearTimeout = noop, setTimeout = fn => { next = fn; };
     ${game}
@@ -121,5 +132,29 @@ test('过关浮字只显示倒计时实际增加的整秒数', () => {
       assert.equal(shown, Math.ceil(run.timeLeft) - Math.ceil(left));
       next();
     }
+  `);
+});
+
+test('静止时合并重绘请求，计时中只保留一个动画循环', () => {
+  play(`
+    startNewGame('easy');
+    requestDraw(); requestDraw();
+    assert.equal(queue.length, 1);
+    queue.shift()(100);
+    assert.equal(queue.length, 0);
+    now = 150; beginRun();
+    queue.shift()(200);
+    requestDraw();
+    assert.equal(queue.length, 1);
+    setPaused(true);
+    queue.shift()(300);
+    assert.equal(queue.length, 0);
+    requestDraw();
+    queue.shift()(400);
+    assert.equal(queue.length, 0);
+    now = 5000; setPaused(false);
+    queue.shift()(5010);
+    assert.ok(Math.abs(level.elapsed - .06) < 1e-9);
+    assert.equal(queue.length, 1);
   `);
 });
