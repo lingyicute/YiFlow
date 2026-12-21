@@ -933,15 +933,13 @@
         return list;
       }
 
-      // 点阵上的候选线段：横竖相邻，外加每个小方格最多一条对角线（保证任何两条线都不会相交）。
-      function gridEdges(cols, rows, diag, rng) {
-        const id = (c, r) => r * cols + c, edges = [];
+      // 点阵上横竖相邻的固定线段。
+      function gridEdges(cols, rows) {
+        const edges = [];
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-          if (c + 1 < cols) edges.push([id(c, r), id(c + 1, r)]);
-          if (r + 1 < rows) edges.push([id(c, r), id(c, r + 1)]);
-        }
-        for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
-          if (rng() < diag) edges.push(rng() < .5 ? [id(c, r), id(c + 1, r + 1)] : [id(c + 1, r), id(c, r + 1)]);
+          const v = r * cols + c;
+          if (c + 1 < cols) edges.push([v, v + 1]);
+          if (r + 1 < rows) edges.push([v, v + cols]);
         }
         return edges;
       }
@@ -949,34 +947,57 @@
       // 出题：在点阵上做一次“不重复走线”的随机游走，走过的线就是题目。
       // 游走本身就是一条合法的一笔画，所以每一关都保证有解。
       function generatePuzzle(config, rng = Math.random) {
-        const { cols, rows } = config, count = cols * rows;
+        const { cols, rows, diag = 0 } = config, count = cols * rows;
+        const cand = gridEdges(cols, rows), baseCount = cand.length;
+        const inc = Array.from({ length: count }, () => []);
+        cand.forEach(([a, b], i) => { inc[a].push(i); inc[b].push(i); });
+        const degree = inc.map(list => list.length);
+        const options = [], weights = []; // 每一步复用，只有前 size 项有效
         let best = null;
-        // 至少尝试 400 次；若仍没有合格的游走就继续尝试（不再递归，避免极端情况下栈溢出）。
+        // 满足环数即返回；尝试 400 次后只要求线条数达标。
         for (let attempt = 0; attempt < 400 || !best; attempt++) {
-          const cand = gridEdges(cols, rows, config.diag, rng);
-          const inc = Array.from({ length: count }, () => []);
-          cand.forEach((edge, i) => { inc[edge[0]].push(i); inc[edge[1]].push(i); });
+          // 每次重试只重新抽取对角线，每格最多一条，避免交叉。
+          if (cand.length > baseCount) {
+            cand.length = baseCount;
+            for (let v = 0; v < count; v++) inc[v].length = degree[v];
+          }
+          for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
+            if (rng() >= diag) continue;
+            const v = r * cols + c, offset = rng() < .5 ? 0 : 1;
+            const a = v + offset, b = v + cols + 1 - offset;
+            inc[a].push(cand.length); inc[b].push(cand.length);
+            cand.push([a, b]);
+          }
           const used = new Uint8Array(cand.length), seen = new Uint8Array(count);
           const target = randInt(rng, config.minEdges, config.maxEdges);
-          let v = randInt(rng, 0, count - 1), n = 0;
+          let v = randInt(rng, 0, count - 1), n = 0, cycles = 0;
           seen[v] = 1;
           while (n < target) {
-            const options = inc[v].filter(i => !used[i]);
-            if (!options.length) break;
+            let size = 0, total = 0;
             // 更愿意走回已经到过的点，这样才会形成环和岔路，而不是一条蛇。
-            const weights = options.map(i => seen[cand[i][0] === v ? cand[i][1] : cand[i][0]] ? 3 : 1);
-            let roll = rng() * weights.reduce((a, b) => a + b, 0), pick = 0;
-            while (pick < options.length - 1 && (roll -= weights[pick]) >= 0) pick++;
+            for (const i of inc[v]) {
+              if (used[i]) continue;
+              const to = cand[i][0] === v ? cand[i][1] : cand[i][0];
+              total += seen[to] ? 3 : 1;
+              options[size] = i;
+              weights[size++] = total;
+            }
+            if (!size) break;
+            const roll = rng() * total;
+            let pick = 0;
+            while (pick + 1 < size && roll >= weights[pick]) pick++;
             const i = options[pick];
-            used[i] = 1; v = cand[i][0] === v ? cand[i][1] : cand[i][0]; seen[v] = 1; n++;
+            used[i] = 1; v = cand[i][0] === v ? cand[i][1] : cand[i][0];
+            if (seen[v]) cycles++;
+            seen[v] = 1; n++;
           }
           if (n < config.minEdges) continue;
-          const verts = seen.reduce((a, b) => a + b, 0);
-          const cycles = n - verts + 1;
-          if (!best || cycles > best.cycles) best = { cand, used, n, cycles };
-          if (cycles >= config.minCycles) break;
+          if (!best || cycles > best.cycles) {
+            best = { edges: cand.filter((_, i) => used[i]), cycles };
+            if (cycles >= config.minCycles) break;
+          }
         }
-        return buildPuzzle(config, best.cand.filter((_, i) => best.used[i]), rng);
+        return buildPuzzle(config, best.edges, rng);
       }
 
       function buildPuzzle(config, gridEdgeList, rng = Math.random) {
